@@ -1,63 +1,26 @@
 #!name=Locket Gold + Photobooth
-#!desc=Mở khóa Locket Gold Lifetime + Video 45s + Photobooth + Filter VIP + Huy hiệu Profile
+#!desc=Mở khóa Locket Gold Lifetime + Video 45s + Photobooth + Filter VIP + Huy hiệu. Script đang hoạt động (HexDen base).
 #!author=mwuandz
 #!icon=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Locket.png
 #!system=ios
 #!category=Locket
 
-[Rule]
-# Chặn QUIC/UDP để script chạy ổn định
-AND,((DOMAIN,firebaseremoteconfig.googleapis.com),(PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,api.revenuecat.com),(PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,api.locketcamera.com),(PROTOCOL,UDP)),REJECT
-AND,((DOMAIN-SUFFIX,locketcamera.com),(PROTOCOL,UDP)),REJECT
-
-# Chặn Sentry (giảm log)
-DOMAIN-SUFFIX,sentry.io,REJECT
-DOMAIN-SUFFIX,ingest.sentry.io,REJECT
-
-[Header Rewrite]
-# Xóa cache ETag trên RevenueCat
-^https?:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers) header-del x-revenuecat-etag
-^https?:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers) header-del X-RevenueCat-ETag
-^https?:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers) header-del if-none-match
-^https?:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers) header-del If-None-Match
-^https?:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers) header-del if-modified-since
-^https?:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers) header-del If-Modified-Since
-
-# Xóa cache trên Firebase Remote Config
-^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/.+ header-del if-none-match
-^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/.+ header-del If-None-Match
-^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/.+ header-del if-modified-since
-^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/.+ header-del If-Modified-Since
-^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/.+ header-del x-goog-if-none-match
-
-# Xóa cache trên Locket API
-^https?:\/\/api\.locketcamera\.com\/.+ header-del if-none-match
-^https?:\/\/api\.locketcamera\.com\/.+ header-del If-None-Match
-^https?:\/\/api\.locketcamera\.com\/.+ header-del if-modified-since
-^https?:\/\/api\.locketcamera\.com\/.+ header-del If-Modified-Since
-
 [Script]
-# 1. Xóa header cache
-deleteHeader_RC = type=http-request,pattern=^https?:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers),script-path=https://locket-vip.mhiep20077.workers.dev/js/deleteHeader.js,timeout=60
-deleteHeader_Firebase = type=http-request,pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/.+,script-path=https://locket-vip.mhiep20077.workers.dev/js/deleteHeader.js,timeout=60
+# 1. Fake RevenueCat → Gold Lifetime (hỗ trợ cả domain dự phòng)
+revenuecat = type=http-response, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/HexDen/locket_gold/refs/heads/main/locketgold/locketgold.js?v=20261112_ai, requires-body=true, max-size=-1, timeout=60
 
-# 2. Fake RevenueCat → Gold Lifetime
-revenuecat = type=http-response,pattern=^https?:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers),script-path=https://locket-vip.mhiep20077.workers.dev/js/Locket_minhhiep08.js,requires-body=true,max-size=-1,timeout=60
+# 2. Xóa ETag / cache header
+deleteHeader = type=http-request, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/HexDen/locket_gold/refs/heads/main/locketgold/deleteHeader.js?v=20261112_ai, timeout=60
 
-# 3. Remote Config → bật Gold + Video 45s + Filter
-locket_rc = type=http-response,pattern=^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/.+,script-path=https://locket-vip.mhiep20077.workers.dev/js/Locket_Unlocked.js?v=20261108_10,requires-body=true,max-size=-1,timeout=60
+# 3. Remote Config → bật Gold + Video + Filter + Camera theme
+locket_rc = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/[^\/]+\/.+, script-path=https://raw.githubusercontent.com/HexDen/locket_gold/refs/heads/main/locketgold/locket_remote.js?v=20261112_ai, requires-body=true, max-size=-1, timeout=60
 
-# 4. Photobooth Engine (PTB)
-locket_pb_req = type=http-request,pattern=^https?:\/\/(us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/generateFilteredImage,script-path=https://locket-vip.mhiep20077.workers.dev/js/Locket_Photobooth.js?v=20261108_10,requires-body=true,max-size=-1,timeout=60
+# 4. Huy hiệu Profile + mở khóa xem ảnh / moment
+locket_badge = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/changeProfileInfo, script-path=https://raw.githubusercontent.com/HexDen/locket_gold/refs/heads/main/locketgold/locket_profile.js?v=20261112_ai, timeout=60
+locket_user = type=http-response, pattern=^https:\/\/api\.locketcamera\.com\/.+, script-path=https://raw.githubusercontent.com/HexDen/locket_gold/refs/heads/main/locketgold/locket_profile.js?v=20261112_ai, requires-body=true, max-size=-1, timeout=60
 
-# 5. Huy hiệu Profile + Filter unlock
-locket_change_profile = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/changeProfileInfo,script-path=https://locket-vip.mhiep20077.workers.dev/js/locket_filter_unlock.js?v=20261108_10,timeout=60
-locket_filter_resp = type=http-response,pattern=^https?:\/\/api\.locketcamera\.com\/.+,requires-body=true,max-size=-1,script-path=https://locket-vip.mhiep20077.workers.dev/js/locket_filter_unlock.js?v=20261108_10,timeout=60
-
-[Host]
-firebaseremoteconfigrealtime.googleapis.com = 0.0.0.0
+# 5. Hỗ trợ AI / Photobooth / Moment
+locket_ai = type=http-request, pattern=^https:\/\/(api|cdn)\.locketcamera\.com\/.+(moments|upload|post|moment), script-path=https://raw.githubusercontent.com/HexDen/locket_gold/refs/heads/main/locketgold/locket_ai.js?v=20261112_ai, requires-body=true, binary-body-mode=true, timeout=60
 
 [MITM]
-hostname = %APPEND% api.revenuecat.com, firebaseremoteconfig.googleapis.com, api.locketcamera.com, *.locketcamera.com, us-central1-locket-4252a.cloudfunctions.net
+hostname = %APPEND% api.revenuecat.com, api.rc-backup.com, firebaseremoteconfig.googleapis.com, api.locketcamera.com, cdn.locketcamera.com
